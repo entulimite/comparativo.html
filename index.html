@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>@EnTuLímite Mind-Check | Mejor vs. Peor Versión</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --primary: #244777;
+      --secondary: #3E5F90;
+      --accent: #D9E3F8;
+      --bg: #F4F5F9;
+      --surface: #ffffff;
+      --text: #1A1C1E;
+      --border: #dce3ec;
+      --good: #2e7d32;
+      --alert: #c62828;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 820px;
+      background: var(--surface);
+      padding: 32px;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+    .hidden { display: none !important; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      border-bottom: 2px solid var(--border); padding-bottom: 12px; margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; color: var(--primary); }
+    .brand span { font-size: 0.78rem; color: #555; font-weight: 600; text-transform: uppercase; }
+    .chip-atleta {
+      background: #eef4fc; color: var(--primary); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+    }
+
+    .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+    .step-pill {
+      padding: 8px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700;
+      text-align: center; background: #eef2f7; color: #5c6878; border: 1px solid transparent;
+    }
+    .step-pill.active { background: var(--primary); color: #fff; }
+    .step-pill.done { background: #e8f5e9; color: var(--good); border-color: #b7dfb9; }
+
+    .brief-card {
+      background: linear-gradient(180deg, #f8fafe 0%, #eef4fc 100%);
+      border: 1px solid var(--border); border-left: 5px solid var(--primary);
+      border-radius: 12px; padding: 24px 22px; margin-bottom: 16px;
+    }
+    .brief-card.peor {
+      background: linear-gradient(180deg, #fff9f9 0%, #fdecec 100%);
+      border-left-color: var(--alert); border-color: #f0c9c9;
+    }
+    .brief-tag {
+      display: inline-block; font-size: 0.75rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.04em; padding: 4px 10px; border-radius: 999px;
+      background: var(--accent); color: var(--primary); margin-bottom: 10px;
+    }
+    .brief-card.peor .brief-tag { background: #fad7d7; color: var(--alert); }
+    .brief-texto { margin: 0 0 12px; font-size: 1rem; font-weight: 400; color: var(--text); line-height: 1.55; }
+    .brief-resalte {
+      display: inline-block; font-weight: 700; color: var(--primary);
+      background: #e3ecfb; padding: 2px 8px; border-radius: 6px;
+    }
+    .brief-card.peor .brief-resalte { color: var(--alert); background: #fad7d7; }
+    .brief-tip {
+      font-size: 0.86rem; color: #445060; background: rgba(255,255,255,0.75);
+      padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--border);
+    }
+
+    .progress-meta {
+      display: flex; justify-content: space-between; font-size: 0.84rem;
+      font-weight: 700; color: var(--primary); margin-bottom: 6px;
+    }
+    .progress-track { height: 8px; background: #e4eaf3; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .progress-fill { height: 100%; width: 0%; background: var(--primary); transition: width 0.25s ease; }
+    .progress-fill.peor { background: var(--alert); }
+
+    .eval-card {
+      background: #f8fafe; border: 1px solid var(--border); border-top: 4px solid var(--primary);
+      border-radius: 12px; padding: 22px 20px; margin-bottom: 14px;
+    }
+    .eval-card.peor { border-top-color: var(--alert); background: #fffafa; }
+    .eval-kicker { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--secondary); margin: 0 0 6px; }
+    .eval-card.peor .eval-kicker { color: var(--alert); }
+    .eval-question { font-size: 1.15rem; font-weight: 700; margin: 0 0 16px; line-height: 1.42; }
+
+    .freq-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .opt-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+    .opt-btn:hover { border-color: var(--primary); background: #eef4fc; }
+    .opt-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .btn {
+      background-color: var(--primary); color: #fff; border: none; padding: 12px 18px;
+      width: 100%; font-size: 0.98rem; font-weight: 700; border-radius: 8px; cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background-color: var(--secondary); }
+    .btn-alert { background-color: var(--alert); }
+    .btn-alert:hover { background-color: #9e1b1b; }
+    .btn-ghost { background: #eef3fa; color: var(--primary); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #e1ebf7; }
+    .btn-print { background-color: var(--good); }
+    .btn-print:hover { background-color: #1b5e20; }
+    .btn-wa { background-color: #25D366; color: #fff; }
+    .btn-wa:hover { background-color: #1da851; }
+
+    .row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row-actions .btn { flex: 1 1 180px; }
+
+    .section-title {
+      background: var(--primary); color: #fff; padding: 8px 12px; font-size: 0.86rem;
+      font-weight: 700; border-radius: 4px; margin: 18px 0 10px; text-transform: uppercase;
+    }
+    .ficha-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-bottom: 14px; }
+    .ficha-table th, .ficha-table td { border: 1px solid #d0d7de; padding: 7px 10px; text-align: left; }
+    .ficha-table th { background: #f0f4f8; color: var(--primary); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .metric-card { background: #FAFAFC; border: 1px solid #d0d7de; padding: 10px; border-radius: 6px; text-align: center; }
+    .metric-lbl { font-size: 0.72rem; color: #555; font-weight: 700; text-transform: uppercase; }
+    .metric-val { font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-top: 4px; }
+
+    .zona-box { background: #eef2f7; border-left: 4px solid var(--primary); padding: 12px 15px; border-radius: 4px; margin-bottom: 14px; }
+    .compromiso-box {
+      background: #f8fafe; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; margin: 14px 0 18px;
+    }
+    input[type="text"], textarea {
+      width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: inherit;
+    }
+    .signatures-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 18px 0 14px; text-align: center; }
+    .sig-box { border-top: 1px solid #333; padding-top: 6px; font-size: 0.8rem; min-height: 52px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .page-break { page-break-before: always; break-before: page; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; padding: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+      canvas { max-width: 100% !important; }
+    }
+    @media (max-width: 580px) {
+      .container { padding: 18px; }
+      .stepper, .grid-3, .signatures-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar no-print">
+    <div class="brand">
+      <h1>@EnTuLímite</h1>
+      <span>Mind-Check · Comparativo Mental (5 Preguntas)</span>
+    </div>
+    <div class="chip-atleta" id="chip-atleta">Atleta invitado</div>
+  </div>
+
+  <div class="stepper no-print" id="stepper">
+    <div class="step-pill active" id="pill-1">1. Consigna Mejor</div>
+    <div class="step-pill" id="pill-2">2. 5 Preguntas (Mejor)</div>
+    <div class="step-pill" id="pill-3">3. Salto · Peor Momento</div>
+    <div class="step-pill" id="pill-4">4. Radar, Cierre y Ficha</div>
+  </div>
+
+  <!-- 1. CONSIGNA INICIAL: MEJOR VERSIÓN -->
+  <section id="sec-brief-mejor" class="no-print">
+    <div class="brief-card">
+      <div class="brief-tag">Bloque 1 de 2 · Anclaje de techo</div>
+      <p class="brief-texto">
+        Independientemente del resultado, identifica <span class="brief-resalte">la mejor versión de ti en tu deporte</span> —esa versión donde entrenaste o competiste mostrando lo que deportivamente sí tienes— y contesta las siguientes 5 preguntas.
+      </p>
+      <div class="brief-tip">
+        No busques el marcador perfecto; busca el día en que tu cabeza, cuerpo y ejecución estuvieron alineados.
+      </div>
+    </div>
+    <button type="button" class="btn" onclick="irAPreguntas('mejor', 0)">Continuar con las 5 preguntas</button>
+  </section>
+
+  <!-- 2 y 4. TARJETAS DE 5 PREGUNTAS -->
+  <section id="sec-cards" class="hidden no-print">
+    <div class="progress-meta">
+      <span id="lbl-bloque">Mejor versión · Pregunta 1 de 5</span>
+      <span id="lbl-paso">1 / 5</span>
+    </div>
+    <div class="progress-track">
+      <div id="bar-fill" class="progress-fill"></div>
+    </div>
+
+    <div id="eval-card" class="eval-card">
+      <p id="card-kicker" class="eval-kicker"></p>
+      <h2 id="card-q" class="eval-question"></h2>
+      <div id="card-opts" class="freq-grid"></div>
+    </div>
+
+    <div class="row-actions">
+      <button type="button" id="btn-prev" class="btn btn-ghost" onclick="retroceder()">← Anterior</button>
+      <button type="button" class="btn btn-ghost" onclick="volverAConsignaActual()">Ver consigna</button>
+    </div>
+  </section>
+
+  <!-- 3. SALTO PEDAGÓGICO / CONSIGNA: PEOR VERSIÓN -->
+  <section id="sec-brief-peor" class="hidden no-print">
+    <div class="brief-card peor">
+      <div class="brief-tag">Bloque 2 de 2 · Pausa y cambio de marco</div>
+      <p class="brief-texto">
+        <span class="brief-resalte">Listo el bloque de tu mejor versión</span>. Ahora identifica <span class="brief-resalte">tu peor competencia o momento de tu peor versión</span>, donde no funcionaste deportivamente, y contesta las mismas 5 preguntas.
+      </p>
+      <div class="brief-tip">
+        Respira una vez y suelta el bloque anterior. Esta segunda pasada sirve para detectar qué recurso mental se apaga bajo presión.
+      </div>
+    </div>
+    <div class="row-actions">
+      <button type="button" class="btn btn-ghost" onclick="irAPreguntas('mejor', 4)">← Revisar 5.ª de Mejor versión</button>
+      <button type="button" class="btn btn-alert" onclick="irAPreguntas('peor', 0)">Continuar con las 5 preguntas de tu peor versión</button>
+    </div>
+  </section>
+
+  <!-- REPORTE -->
+  <section id="sec-reporte" class="hidden">
+    <div id="pdf-content">
+      <div class="topbar">
+        <div class="brand">
+          <h1>@EnTuLímite</h1>
+          <span>Reporte Comparativo Mental · Mejor vs. Peor / Último Momento</span>
+        </div>
+        <div style="text-align:right; font-size:0.82rem; color:#555;">
+          <strong id="rep-fecha">FECHA: --/--/----</strong><br>
+          <span>5 preguntas · Sin estructural</span>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="metric-card">
+          <div class="metric-lbl">Mejor Versión (/50)</div>
+          <div class="metric-val" id="rep-mejor">0%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-lbl">Peor / Último (/50)</div>
+          <div class="metric-val" id="rep-peor">0%</div>
+        </div>
+        <div class="metric-card" style="background:var(--accent);">
+          <div class="metric-lbl" style="color:var(--primary);">Desviación Global (Δ)</div>
+          <div class="metric-val" id="rep-delta">0</div>
+        </div>
+      </div>
+
+      <div class="zona-box">
+        <div id="rep-diag-titulo" style="font-weight:700; color:var(--primary); margin-bottom:4px;">--</div>
+        <p id="rep-diag-desc" style="margin:0; font-size:0.9rem; line-height:1.45;">--</p>
+      </div>
+
+      <div class="section-title">Telaraña Comparativa: Mejor Versión vs. Peor / Último Momento</div>
+      <div style="position:relative; height:290px; width:100%; margin-bottom:14px;">
+        <canvas id="chartRadar"></canvas>
+      </div>
+
+      <div class="section-title">Áreas de Oportunidad y Desviaciones por Pilar (0–10)</div>
+      <table class="ficha-table" id="tabla-desviaciones"></table>
+
+      <div class="compromiso-box no-print" id="bloque-captura-compromiso">
+        <div class="section-title" style="margin-top:0;">Define tu Objetivo y Firma (Tras Identificar Áreas de Oportunidad)</div>
+        <div style="margin-bottom:12px;">
+          <label for="micro-obj" style="display:block; font-weight:700; margin-bottom:6px;">Micro-objetivo para tu área de oportunidad (próximas 2 semanas):</label>
+          <textarea id="micro-obj" rows="2" placeholder="Escribe aquí tu acción concreta según la desviación detectada..."></textarea>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label for="nombre-firma" style="display:block; font-weight:700; margin-bottom:6px;">Nombre completo (si tu celular no permite dibujar firma):</label>
+          <input type="text" id="nombre-firma" placeholder="Escribe tu nombre para validar como firma">
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block; font-weight:700; margin-bottom:6px;">O dibuja tu firma:</label>
+          <canvas id="sig-canvas" style="border:1px solid #ccc; background:#fff; border-radius:8px; width:100%; height:110px; touch-action:none;"></canvas>
+          <button type="button" class="btn btn-ghost" style="width:auto; padding:6px 12px; margin-top:6px; font-size:0.84rem;" onclick="limpiarFirma()">Borrar firma</button>
+        </div>
+        <button type="button" class="btn" onclick="fijarCompromisoYFirma()">Guardar objetivo y firma en la ficha</button>
+      </div>
+
+      <div class="section-title">Compromiso Registrado</div>
+      <div id="rep-objetivo" style="background:#FAFAFC; border:1px solid #d0d7de; padding:10px; border-radius:6px; margin-bottom:14px;">Pendiente de registrar tras revisar el radar.</div>
+
+      <div class="signatures-grid">
+        <div class="sig-box" id="sig-atleta">Firma Atleta</div>
+        <div class="sig-box">Firma Entrenador</div>
+        <div class="sig-box">Firma Padre / Tutor</div>
+      </div>
+
+      <div class="page-break"></div>
+
+      <div class="section-title">Seguimiento Longitudinal (Comparativos)</div>
+      <div style="font-size:0.8rem; font-weight:700; color:var(--primary); margin-bottom:4px;">GRÁFICA 1: EVOLUCIÓN MENTAL (MEJOR VS. PEOR / ÚLTIMO %)</div>
+      <div style="position:relative; height:150px; width:100%; margin-bottom:14px;"><canvas id="chartMental"></canvas></div>
+
+      <div style="font-size:0.8rem; font-weight:700; color:var(--primary); margin-bottom:4px;">GRÁFICA 2: SOPORTE ESTRUCTURAL (NO APLICA EN ESTE MODO)</div>
+      <div style="position:relative; height:150px; width:100%; margin-bottom:14px;"><canvas id="chartEstruc"></canvas></div>
+
+      <div style="font-size:0.8rem; font-weight:700; color:var(--primary); margin-bottom:4px;">GRÁFICA 3: ALINEACIÓN / BRECHA MENTAL (%)</div>
+      <div style="position:relative; height:150px; width:100%; margin-bottom:18px;"><canvas id="chartIfmi"></canvas></div>
+    </div>
+
+    <div class="row-actions no-print">
+      <button type="button" class="btn btn-print" onclick="descargarPdfLocal()">Guardar / Imprimir PDF</button>
+      <button type="button" class="btn btn-wa" onclick="compartirPdfPorWhatsApp()">Enviar PDF por WhatsApp</button>
+      <button type="button" class="btn" onclick="volverAlEspacio()">Volver a mi Espacio</button>
+    </div>
+    <div id="share-msg" class="no-print" style="margin-top:8px; font-size:0.86rem; text-align:center;"></div>
+  </section>
+
+</div>
+
+<script>
+  const ESCALA = [
+    { v: 1, label: "Nunca" },
+    { v: 2, label: "Casi nunca" },
+    { v: 3, label: "A veces" },
+    { v: 4, label: "Casi siempre" },
+    { v: 5, label: "Siempre" }
+  ];
+
+  const PREGUNTAS = [
+    { id: "p1", titulo: "1. Identificación de Emociones", q: "¿Qué tan claro reconoces qué emoción sientes y dónde se manifiesta en tu cuerpo antes de actuar?" },
+    { id: "p2", titulo: "2. Respiro para Conciencia", q: "¿Qué tanto usas la respiración para bajar ruido mental y anclar tu ritmo corporal?" },
+    { id: "p3", titulo: "3. Auto-diálogo Constructivo", q: "¿Qué tan seguido conviertes tu diálogo interno en instrucciones útiles tras un error o presión?" },
+    { id: "p4", titulo: "4. Visualización de Ejecución", q: "¿Qué tan presente está la visualización clara de tu ejecución antes o durante el esfuerzo?" },
+    { id: "p5", titulo: "5. Agradecimiento y Disfrute", q: "¿Qué tan capaz eres de sostener disfrute y bienestar con independencia del marcador?" }
+  ];
+
+  const params = new URLSearchParams(window.location.search);
+  const atletaId = (params.get("atleta") || sessionStorage.getItem("mindcheck_atleta") || "Atleta en sesión").trim();
+  if (params.get("atleta")) sessionStorage.setItem("mindcheck_atleta", atletaId);
+  document.getElementById("chip-atleta").innerText = atletaId;
+
+  let bloqueActual = "mejor";
+  let idxPregunta = 0;
+  const resp = { mejor: {}, peor: {} };
+  let chartRadar = null, chartM = null, chartE = null, chartI = null;
+
+  const sigCanvas = document.getElementById("sig-canvas");
+  const sigCtx = sigCanvas.getContext("2d");
+  let dibujando = false;
+  let tieneTrazoFirma = false;
+
+  function resizeSig() {
+    if (sigCanvas.offsetWidth > 0) {
+      sigCanvas.width = sigCanvas.offsetWidth;
+      sigCanvas.height = sigCanvas.offsetHeight;
+      tieneTrazoFirma = false;
+    }
+  }
+  function limpiarFirma() { sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height); tieneTrazoFirma = false; }
+  function posSig(e) {
+    const r = sigCanvas.getBoundingClientRect();
+    const t = e.touches && e.touches[0];
+    return { x: (t ? t.clientX : e.clientX) - r.left, y: (t ? t.clientY : e.clientY) - r.top };
+  }
+  sigCanvas.addEventListener("mousedown", e => { dibujando = true; tieneTrazoFirma = true; const p = posSig(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); });
+  sigCanvas.addEventListener("mousemove", e => { if (!dibujando) return; const p = posSig(e); sigCtx.lineWidth = 2; sigCtx.lineCap = "round"; sigCtx.strokeStyle = "#244777"; sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
+  window.addEventListener("mouseup", () => dibujando = false);
+  sigCanvas.addEventListener("touchstart", e => { dibujando = true; tieneTrazoFirma = true; const p = posSig(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); }, { passive: true });
+  sigCanvas.addEventListener("touchmove", e => { if (!dibujando) return; const p = posSig(e); sigCtx.lineWidth = 2; sigCtx.lineCap = "round"; sigCtx.strokeStyle = "#244777"; sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); }, { passive: true });
+  window.addEventListener("touchend", () => dibujando = false);
+
+  function mostrarSeccion(id, pillActiva) {
+    ["sec-brief-mejor", "sec-cards", "sec-brief-peor", "sec-reporte"].forEach(s => {
+      document.getElementById(s).classList.toggle("hidden", s !== id);
+    });
+    [1, 2, 3, 4].forEach(n => {
+      const el = document.getElementById("pill-" + n);
+      el.classList.remove("active", "done");
+      if (n < pillActiva) el.classList.add("done");
+      if (n === pillActiva) el.classList.add("active");
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function volverAConsignaActual() {
+    mostrarSeccion(bloqueActual === "mejor" ? "sec-brief-mejor" : "sec-brief-peor", bloqueActual === "mejor" ? 1 : 3);
+  }
+
+  function irAPreguntas(bloque, idx) {
+    bloqueActual = bloque;
+    idxPregunta = Math.max(0, Math.min(4, idx));
+    mostrarSeccion("sec-cards", bloque === "mejor" ? 2 : 4);
+    renderTarjeta();
+  }
+
+  function renderTarjeta() {
+    const esPeor = bloqueActual === "peor";
+    const item = PREGUNTAS[idxPregunta];
+    const bucket = resp[bloqueActual];
+
+    document.getElementById("eval-card").classList.toggle("peor", esPeor);
+    document.getElementById("bar-fill").classList.toggle("peor", esPeor);
+    document.getElementById("lbl-bloque").innerText = `${esPeor ? "Peor versión" : "Mejor versión"} · Pregunta ${idxPregunta + 1} de 5`;
+    document.getElementById("lbl-paso").innerText = `${idxPregunta + 1} / 5`;
+    document.getElementById("bar-fill").style.width = `${((idxPregunta + 1) / 5) * 100}%`;
+
+    document.getElementById("card-kicker").innerText = item.titulo;
+    document.getElementById("card-q").innerText = item.q;
+    document.getElementById("btn-prev").disabled = idxPregunta === 0;
+
+    const opts = document.getElementById("card-opts");
+    opts.innerHTML = "";
+    ESCALA.forEach(({ v, label }) => {
+      const val10 = v * 2;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "opt-btn" + (bucket[item.id] === val10 ? " selected" : "");
+      btn.innerHTML = `<span>${label}</span><strong>${v}/5</strong>`;
+      btn.onclick = () => {
+        bucket[item.id] = val10;
+        if (idxPregunta < 4) {
+          idxPregunta++;
+          renderTarjeta();
+        } else if (bloqueActual === "mejor") {
+          mostrarSeccion("sec-brief-peor", 3);
+        } else {
+          mostrarRadarYDesviaciones();
+        }
+      };
+      opts.appendChild(btn);
+    });
+  }
+
+  function retroceder() {
+    if (idxPregunta > 0) {
+      idxPregunta--;
+      renderTarjeta();
+    }
+  }
+
+  function mostrarRadarYDesviaciones() {
+    const mejorArr = PREGUNTAS.map(p => resp.mejor[p.id] ?? 0);
+    const peorArr  = PREGUNTAS.map(p => resp.peor[p.id] ?? 0);
+    const deltas   = mejorArr.map((m, i) => peorArr[i] - m);
+
+    const mejorSum = mejorArr.reduce((a, b) => a + b, 0);
+    const peorSum  = peorArr.reduce((a, b) => a + b, 0);
+    const mejorPct = parseFloat(((mejorSum / 50) * 100).toFixed(1));
+    const peorPct  = parseFloat(((peorSum / 50) * 100).toFixed(1));
+    const deltaGlobal = peorSum - mejorSum;
+
+    const keyHist = "mindcheck_comp_" + atletaId.toLowerCase();
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(keyHist) || "[]"); } catch (_) {}
+    const meses = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+    hist.push({ label: `${meses[new Date().getMonth()]} #${hist.length + 1}`, mejorPct, peorPct });
+    try { localStorage.setItem(keyHist, JSON.stringify(hist)); } catch (_) {}
+
+    mostrarSeccion("sec-reporte", 4);
+    setTimeout(resizeSig, 60);
+
+    document.getElementById("rep-fecha").innerText = "FECHA: " + new Date().toLocaleDateString();
+    document.getElementById("rep-mejor").innerText = `${mejorPct}% (${mejorSum}/50)`;
+    document.getElementById("rep-peor").innerText  = `${peorPct}% (${peorSum}/50)`;
+    document.getElementById("rep-delta").innerText = `${deltaGlobal >= 0 ? "+" : ""}${deltaGlobal} pts`;
+
+    const idxCaida = deltas.indexOf(Math.min(...deltas));
+    document.getElementById("rep-diag-titulo").innerText =
+      `Desviación global ${deltaGlobal >= 0 ? "+" : ""}${deltaGlobal} pts · Área de oportunidad principal: ${PREGUNTAS[idxCaida].titulo}`;
+    document.getElementById("rep-diag-desc").innerText =
+      `En tu mejor versión sostienes ${mejorPct}%; en tu peor momento baja a ${peorPct}%. Ahora define tu micro-objetivo y firma abajo.`;
+
+    let tHtml = `<tr><th>Pilar Mental</th><th style="text-align:center;">Mejor</th><th style="text-align:center;">Peor / Último</th><th style="text-align:center;">Δ</th></tr>`;
+    PREGUNTAS.forEach((p, i) => {
+      const d = deltas[i];
+      const col = d < 0 ? "#c62828" : (d > 0 ? "#2e7d32" : "#555");
+      tHtml += `<tr><td>${p.titulo}</td><td style="text-align:center;font-weight:700;">${mejorArr[i]}</td><td style="text-align:center;font-weight:700;">${peorArr[i]}</td><td style="text-align:center;font-weight:700;color:${col};">${d > 0 ? "+" : ""}${d}</td></tr>`;
+    });
+    document.getElementById("tabla-desviaciones").innerHTML = tHtml;
+
+    if (chartRadar) chartRadar.destroy();
+    chartRadar = new Chart(document.getElementById("chartRadar").getContext("2d"), {
+      type: "radar",
+      data: {
+        labels: PREGUNTAS.map(p => p.titulo),
+        datasets: [
+          { label: "Mejor versión (0-10)", data: mejorArr, borderColor: "#2e7d32", backgroundColor: "rgba(46,125,50,0.16)", borderWidth: 2 },
+          { label: "Peor / Último momento (0-10)", data: peorArr, borderColor: "#c62828", backgroundColor: "rgba(198,40,40,0.16)", borderWidth: 2 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 10, ticks: { stepSize: 2 } } } }
+    });
+
+    const labels = hist.map(h => h.label);
+    const optLine = { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } };
+    if (chartM) chartM.destroy();
+    if (chartE) chartE.destroy();
+    if (chartI) chartI.destroy();
+
+    chartM = new Chart(document.getElementById("chartMental").getContext("2d"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "Mejor %", data: hist.map(h => h.mejorPct), borderColor: "#2e7d32", borderWidth: 2, tension: 0.2 },
+          { label: "Peor / Último %", data: hist.map(h => h.peorPct), borderColor: "#c62828", borderWidth: 2, tension: 0.2 }
+        ]
+      },
+      options: optLine
+    });
+    chartE = new Chart(document.getElementById("chartEstruc").getContext("2d"), {
+      type: "line",
+      data: { labels, datasets: [{ label: "Estructural (No aplica)", data: labels.map(() => 0), borderColor: "#9aa5b1", borderWidth: 1.5 }] },
+      options: optLine
+    });
+    chartI = new Chart(document.getElementById("chartIfmi").getContext("2d"), {
+      type: "line",
+      data: {
+        labels,
+        datasets: [{
+          label: "Consistencia (%)",
+          data: hist.map(h => Math.max(0, Math.min(100, 100 - (h.mejorPct - h.peorPct)))),
+          borderColor: "#244777", backgroundColor: "rgba(36,71,119,0.12)", fill: true, borderWidth: 2, tension: 0.2
+        }]
+      },
+      options: optLine
+    });
+  }
+
+  function fijarCompromisoYFirma() {
+    const obj = document.getElementById("micro-obj").value.trim();
+    const nombreEscrito = document.getElementById("nombre-firma").value.trim();
+    document.getElementById("rep-objetivo").innerText = obj || "Sin micro-objetivo registrado.";
+
+    const sigBox = document.getElementById("sig-atleta");
+    if (tieneTrazoFirma) {
+      const img = `<img src="${sigCanvas.toDataURL()}" style="max-height:42px;display:block;margin:0 auto;">`;
+      sigBox.innerHTML = nombreEscrito ? `${img}<span>${nombreEscrito}</span>` : `${img}<span>Firma Atleta</span>`;
+    } else if (nombreEscrito) {
+      sigBox.innerHTML = `<span style="font-style:italic;font-weight:700;color:#244777;">${nombreEscrito}</span><span>Firma por nombre</span>`;
+    } else {
+      sigBox.innerHTML = `<span>Sin firma registrada</span>`;
+    }
+    document.getElementById("bloque-captura-compromiso").classList.add("hidden");
+  }
+
+  function nombreArchivoPdf() {
+    const limpio = atletaId.replace(/[^a-zA-Z0-9_-]/g, "_");
+    return `MindCheck_Comparativo_${limpio}.pdf`;
+  }
+
+  function opcionesPdf() {
+    return {
+      margin: 8,
+      filename: nombreArchivoPdf(),
+      image: { type: "jpeg", quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: "mm", format: "letter", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] }
+    };
+  }
+
+  async function generarBlobPdf() {
+    const el = document.getElementById("pdf-content");
+    return await html2pdf().set(opcionesPdf()).from(el).outputPdf("blob");
+  }
+
+  async function descargarPdfLocal() {
+    const msg = document.getElementById("share-msg");
+    try {
+      if (msg) msg.innerHTML = `<span style="color:#244777;font-weight:700;">Generando PDF...</span>`;
+      const el = document.getElementById("pdf-content");
+      await html2pdf().set(opcionesPdf()).from(el).save();
+      if (msg) msg.innerHTML = `<span style="color:#2e7d32;font-weight:700;">PDF descargado.</span>`;
+    } catch (_) {
+      window.print();
+    }
+  }
+
+  async function compartirPdfPorWhatsApp() {
+    const msg = document.getElementById("share-msg");
+    const resumen = `@EnTuLímite Mind-Check (${atletaId}) · ${document.getElementById("rep-diag-titulo").innerText}`;
+    const nombre = nombreArchivoPdf();
+
+    try {
+      if (msg) msg.innerHTML = `<span style="color:#244777;font-weight:700;">Preparando PDF para WhatsApp...</span>`;
+      const blob = await generarBlobPdf();
+      const archivo = new File([blob], nombre, { type: "application/pdf" });
+
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        await navigator.share({
+          title: "@EnTuLímite Mind-Check",
+          text: resumen,
+          files: [archivo]
+        });
+        if (msg) msg.innerHTML = `<span style="color:#2e7d32;font-weight:700;">PDF enviado al menú de compartir / WhatsApp.</span>`;
+        return;
+      }
+
+      // Respaldo si el navegador no permite adjuntar archivo directo: descarga el PDF y abre WhatsApp con el resumen
+      const urlBlob = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = urlBlob;
+      a.download = nombre;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(urlBlob), 2000);
+
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(resumen)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      if (msg) msg.innerHTML = `<span style="color:#2e7d32;font-weight:700;">PDF descargado y WhatsApp abierto con el resumen (adjúntalo si tu navegador no permite envío directo).</span>`;
+    } catch (_) {
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(resumen)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      if (msg) msg.innerHTML = `<span style="color:#555;">Si no adjuntó el PDF, usa "Guardar / Imprimir PDF" y súbelo al chat.</span>`;
+    }
+  }
+
+  function volverAlEspacio() {
+    const base = "https://entulimite.github.io/espacioatleta/espacioatleta.html";
+    window.location.href = atletaId.includes("@") ? `${base}?atleta=${encodeURIComponent(atletaId)}` : base;
+  }
+</script>
+</body>
+</html>
