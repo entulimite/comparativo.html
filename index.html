@@ -353,6 +353,10 @@
   const resp = { mejor: {}, peor: {} };
   let chartRadar = null, chartM = null, chartE = null, chartI = null;
 
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZe50OFNskLKGmddYHfWxlzkOjocHKdOqfyeVpcfE5M7aDkpUrOAZgRWrcu5LLaesg/exec";
+  let ultimoGuardadoComp = null;
+  let rowNumberEHComparativo = null;
+
   const sigCanvas = document.getElementById("sig-canvas");
   const sigCtx = sigCanvas.getContext("2d");
   let dibujando = false;
@@ -536,6 +540,81 @@
     });
   }
 
+  function obtenerScoresComparativo() {
+    const mejorArr = PREGUNTAS.map(p => resp.mejor[p.id] ?? 0);
+    const peorArr  = PREGUNTAS.map(p => resp.peor[p.id] ?? 0);
+    const mejorSum = mejorArr.reduce((a, b) => a + b, 0);
+    const peorSum  = peorArr.reduce((a, b) => a + b, 0);
+    const deltas   = mejorArr.map((m, i) => peorArr[i] - m);
+    const idxCaida = deltas.indexOf(Math.min(...deltas));
+
+    return {
+      mejorArr,
+      peorArr,
+      mejorSum,
+      peorSum,
+      mejorPct: parseFloat(((mejorSum / 50) * 100).toFixed(1)),
+      peorPct:  parseFloat(((peorSum / 50) * 100).toFixed(1)),
+      deltaPts: peorSum - mejorSum,
+      areaOportunidad: PREGUNTAS[idxCaida]?.titulo || ""
+    };
+  }
+
+  async function enviarComparativoASheets(extra = {}) {
+    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("PEGA_AQUI")) return;
+    if (!atletaId || atletaId === "Atleta invitado" || atletaId === "Atleta en sesión") return;
+
+    const scores = obtenerScoresComparativo();
+    const payload = {
+      accion: "guardar_comparativo",
+      id_atleta: atletaId,
+      mejor_arr: scores.mejorArr,
+      peor_arr: scores.peorArr,
+      mejor_sum: scores.mejorSum,
+      peor_sum: scores.peorSum,
+      mejor_pct: scores.mejorPct,
+      peor_pct: scores.peorPct,
+      delta_pts: scores.deltaPts,
+      area_oportunidad: scores.areaOportunidad,
+      micro_objetivo: extra.micro_objetivo || "",
+      firma_nombre: extra.firma_nombre || "",
+      firma_data_url: extra.firma_data_url || "",
+      mental_detalle: PREGUNTAS.map((p, i) => ({
+        pregunta: p.id,
+        mejorVersion: scores.mejorArr[i],
+        momentoDificil: scores.peorArr[i]
+      }))
+    };
+
+    const firmaHash = JSON.stringify({
+      id: payload.id_atleta,
+      m: payload.mejor_arr,
+      p: payload.peor_arr,
+      obj: payload.micro_objetivo,
+      nom: payload.firma_nombre
+    });
+    if (ultimoGuardadoComp === firmaHash) return;
+
+    const msg = document.getElementById("share-msg");
+    try {
+      await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      ultimoGuardadoComp = firmaHash;
+      sessionStorage.setItem("mindcheck_ultimo_comparativo", JSON.stringify({
+        id_atleta: payload.id_atleta,
+        nombre_archivo: nombreArchivoPdf(),
+        row_number_eh: rowNumberEHComparativo
+      }));
+      if (msg) msg.innerHTML = `<span style="color:#2e7d32;font-weight:700;">Comparativo sincronizado con Google Sheets.</span>`;
+    } catch (_) {
+      if (msg) msg.innerHTML = `<span style="color:#c62828;font-weight:700;">No se pudo sincronizar ahora (queda guardado local).</span>`;
+    }
+  }
+  
   function fijarCompromisoYFirma() {
     const obj = document.getElementById("micro-obj").value.trim();
     const nombreEscrito = document.getElementById("nombre-firma").value.trim();
